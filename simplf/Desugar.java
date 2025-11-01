@@ -82,7 +82,33 @@ public class Desugar implements Expr.Visitor<Expr>, Stmt.Visitor<Stmt> {
 
     @Override
     public Stmt visitForStmt(For stmt) {
-        throw new UnsupportedOperationException("TODO: desugar for loops");
+        Expr cond;
+        if(stmt.cond!=null)
+        {
+            cond=stmt.cond.accept(this);
+        }
+        else
+        {
+            cond= new Expr.Literal(true);
+        }
+        Stmt body = stmt.body.accept(this); //run each time present
+        if(stmt.incr != null)                  
+        {
+            java.util.List<Stmt> block = new java.util.ArrayList<>();
+            block.add(body);  
+            block.add(new Stmt.Expression(stmt.incr.accept(this))); //add after
+            body = new Stmt.Block(block);
+        }
+        Stmt loop = new Stmt.While(cond, body); //for while loop 
+        if(stmt.init != null)  //intializer run before loop
+        {
+           java.util.List<Stmt> top = new java.util.ArrayList<>();
+            top.add(new Stmt.Expression(stmt.init.accept(this)));
+            top.add(loop);  
+            return new Stmt.Block(top);
+        }
+        return loop;
+        //throw new UnsupportedOperationException("TODO: desugar for loops");
     }
 
     @Override

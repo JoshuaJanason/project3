@@ -23,36 +23,85 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
         }
     }
 
+    public Object executeBlock(java.util.List<Stmt> statements, Environment newEnviron)
+    {
+        Environment previous = this.environment;
+        try
+        {
+            this.environment = newEnviron;
+            Object last = null; //last val
+            for(Stmt s:statements)
+            {
+                if(s instanceof Stmt.Expression)
+                {
+                    last = evaluate(((Stmt.Expression)s).expr);
+                }
+                else
+                {
+                    execute(s);
+                }
+            }
+            return last;
+        }finally{
+            this.environment=previous;
+        }
+    }
+        
+
     @Override
     public Object visitExprStmt(Stmt.Expression stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        evaluate(stmt.expr);
+        return null;
+        //throw new UnsupportedOperationException("TODO: implement statements");
     }
 
     @Override
     public Object visitPrintStmt(Stmt.Print stmt) {
         Object val = evaluate(stmt.expr);
-        System.out.println(stringify(val));
+        System.out.println(val);
         return null;
     }
 
     @Override
     public Void visitVarStmt(Stmt.Var stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        Object value = null;
+        if(stmt.initializer!=null)
+        {
+            value =evaluate(stmt.initializer); //if has init, eval
+        }
+        environment.define(stmt.name,stmt.name.lexeme,value);
+        return null;
+        //throw new UnsupportedOperationException("TODO: implement statements");
     }
 
     @Override
     public Object visitBlockStmt(Stmt.Block stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        return executeBlock(stmt.statements, new Environment(environment));
+        //throw new UnsupportedOperationException("TODO: implement statements");
     }
 
     @Override
     public Object visitIfStmt(Stmt.If stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        if(isTruthy(evaluate(stmt.cond)))
+        {
+            execute(stmt.thenBranch);
+        }
+        else if(stmt.elseBranch != null)
+        {
+            execute(stmt.elseBranch);
+        }
+        return null;
+        //throw new UnsupportedOperationException("TODO: implement statements");
     }
 
     @Override
     public Object visitWhileStmt(Stmt.While stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        while(isTruthy(evaluate(stmt.cond)))
+        {
+            execute(stmt.body);
+        }
+        return null;
+        //throw new UnsupportedOperationException("TODO: implement statements");
     }
 
     @Override
@@ -62,7 +111,10 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Object visitFunctionStmt(Stmt.Function stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        SimplfFunction function = new SimplfFunction(stmt,this.environment);
+        environment.define(stmt.name, stmt.name.lexeme, function);
+        return null;
+        //throw new UnsupportedOperationException("TODO: implement statements");
     }
 
     @Override
@@ -155,11 +207,8 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Object visitVarExpr(Expr.Variable expr) {
-        throw new UnsupportedOperationException("TODO: implement variable references");
-    }
-    @Override
-    public Object visitCallExpr(Expr.Call expr) {
-        throw new UnsupportedOperationException("TODO: implement function calls");
+        return environment.get(expr.name);
+        //throw new UnsupportedOperationException("TODO: implement function calls");
     }
 
     private Object evaluate(Expr expr) {
@@ -168,7 +217,10 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Object visitAssignExpr(Expr.Assign expr) {
-        throw new UnsupportedOperationException("TODO: implement assignments");
+        Object value = evaluate(expr.value);
+        environment.assign(expr.name,value);
+        return value;
+        //throw new UnsupportedOperationException("TODO: implement assignments");
     }
 
     @Override
@@ -178,6 +230,19 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
         } else {
             return evaluate(expr.elseBranch);
         }
+    }
+
+    @Override
+    public Object visitCallExpr(Expr.Call expr)
+    {
+        Object callee = evaluate(expr.callee);
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        for(Expr argument:expr.args)
+        {
+            args.add(evaluate(argument));
+        }
+        SimplfCallable function = (SimplfCallable) callee;
+        return function.call(this, args);
     }
 
     private Object execute(Stmt stmt) {
